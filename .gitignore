@@ -13,4 +13,5 @@ node_modules/
 # Local debugging output: screenshots from `orca plugin shot`, logs, storage backups.
 *.log
 *.png
+!docs/*.png
 *.bak.*

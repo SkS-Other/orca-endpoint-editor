@@ -1,15 +1,24 @@
 {
   "manifestVersion": 2,
   "id": "endpoint-editor",
-  "name": "Адреса серверов",
-  "version": "0.1.0",
-  "description": "Правка адреса и порта сохранённых удалённых окружений Orca из панели в правом сайдбаре.",
+  "name": "Server Endpoints",
+  "version": "1.0.0",
+  "description": "Edit the host and port of saved Orca remote environments from a sidebar panel, with presets and reachability checks.",
+  "license": "MIT",
+  "repository": "https://github.com/SkS-Other/orca-endpoint-editor",
+  "screenshots": [
+    {
+      "path": "docs/panel.png",
+      "alt": "The Server Endpoints panel: host and port fields for Dev/Linux, two presets, and a reachability badge",
+      "caption": "Edit an address, keep presets, check the port"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },
   "execution": "trusted-worker",
   "pluginApi": 1,
-  "main": "src/worker.ts",
+  "main": "worker/main.mjs",
   "contributes": {
     "panels": [
       {
@@ -22,18 +31,6 @@
     ]
   },
   "capabilities": [
-    {
-      "kind": "workspace:read"
-    },
-    {
-      "kind": "workspace:write"
-    },
-    {
-      "kind": "terminal:send"
-    },
-    {
-      "kind": "terminal:read"
-    },
     {
       "kind": "storage:own"
     }

@@ -608,9 +608,9 @@ export default function Panel() {
       ) : null}
 
       <Text muted size="xs">
-        Пишет схему, host и port в orca-environments.json через служебный шелл (терминал
-        "server-endpoints"), оставляя 10 последних бэкапов с меткой времени. Пресеты живут в
-        storage плагина. Orca подхватывает изменение без перезапуска; токены не трогаются.
+        Пишет схему, host и port прямо в orca-environments.json этого профиля, оставляя 10 последних
+        бэкапов. Пресеты живут в storage плагина. Orca подхватывает изменение без перезапуска; токены
+        не трогаются.
       </Text>
     </Stack>
   )
