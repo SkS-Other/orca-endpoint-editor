@@ -70,13 +70,13 @@ test('draws English when Orca runs in English', async () => {
   panel = await mount(panelModule, { host, locale: 'en' })
   await panel.type({ label: 'Preset name' }, 'x')
 
-  assert.ok(panel.find({ text: 'Server endpoints' }), 'the heading follows the locale')
+  assert.ok(panel.find({ label: 'Environment' }), 'the environment picker follows the locale')
   assert.ok(panel.find({ label: 'Host' }))
-  assert.ok(panel.find({ role: 'button', text: 'Refresh' }))
-  assert.ok(panel.find({ role: 'button', text: 'Save as preset' }))
+  assert.ok(panel.find({ label: 'Refresh' }))
+  assert.ok(panel.find({ label: 'Save as preset' }))
 })
 
-test('tells apart environments with the same name', async () => {
+test('tells apart environments with the same name', () => {
   const same = (id: string, host: string) => ({
     ...dev,
     environmentId: id,
@@ -86,12 +86,10 @@ test('tells apart environments with the same name', async () => {
     host,
     port: '40455'
   })
-  const host = hostWith([], [same('env-a', '192.0.2.10'), same('env-b', '198.51.100.20')])
-  panel = await mountRu(panelModule, { host })
-  await panel.type({ label: 'Имя пресета' }, 'x')
-
-  assert.ok(panel.find({ label: 'MacBook · 192.0.2.10:40455' }), panel.summary().join(' | '))
-  assert.ok(panel.find({ label: 'MacBook · 198.51.100.20:40455' }), panel.summary().join(' | '))
+  const a = same('env-a', '192.0.2.10')
+  const b = same('env-b', '198.51.100.20')
+  assert.equal(panelModule.tabLabel(a, [a, b]), 'MacBook · 192.0.2.10:40455')
+  assert.equal(panelModule.tabLabel(b, [a, b]), 'MacBook · 198.51.100.20:40455')
 })
 
 test('sorts presets by name', async () => {
@@ -115,28 +113,30 @@ test('sorts presets by name', async () => {
   await panel.type({ label: 'Имя пресета' }, 'x')
 
   const names = panel
-    .findAll({ role: 'button' })
+    .findAll({ type: 'Text' })
     .map((element) => element.text.trim())
     .filter((text) => ['Alpha', 'Mike', 'Zulu'].includes(text))
   assert.deepEqual(names, ['Alpha', 'Mike', 'Zulu'])
 })
 
-test('saves the draft as a preset and switches with one press', async () => {  const writes: Write[] = []
+test('saves the draft as a preset and switches with one press', async () => {
+  const writes: Write[] = []
   const host = hostWith(writes)
   panel = await mountRu(panelModule, { host })
 
+  await panel.type({ label: 'Хост' }, '198.51.100.20', { replace: true })
   await panel.type({ label: 'Имя пресета' }, 'LAN')
-  await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
+  await panel.press(panel.find({ label: 'Сохранить как пресет' }))
 
-  const preset = panel.find({ role: 'button', text: 'LAN' })
-  assert.ok(preset, 'the preset is drawn as a button')
+  const preset = panel.find({ label: 'Применить пресет LAN' })
+  assert.ok(preset, 'the apply control is drawn')
   assert.match(JSON.stringify(host.data().storage), /LAN/, 'the preset is written to plugin storage')
 
   await panel.press(preset)
   assert.deepEqual(writes[0], {
     environmentId: 'env-dev',
     endpointId: 'ws-env-dev',
-    host: '192.0.2.10',
+    host: '198.51.100.20',
     port: '40455',
     scheme: 'ws'
   })
@@ -144,13 +144,25 @@ test('saves the draft as a preset and switches with one press', async () => {  c
   assert.deepEqual(panel.warnings, [])
 })
 
+test('hides the switch control for the current preset', async () => {
+  const host = hostWith([])
+  panel = await mountRu(panelModule, { host })
+
+  await panel.type({ label: 'Имя пресета' }, 'LAN')
+  await panel.press(panel.find({ label: 'Сохранить как пресет' }))
+
+  assert.ok(panel.find({ text: 'LAN' }))
+  assert.equal(panel.find({ label: 'Применить пресет LAN' }), null)
+})
+
 test('keeps the success message after the refresh it triggers', async () => {
   const writes: Write[] = []
   panel = await mountRu(panelModule, { host: hostWith(writes) })
 
+  await panel.type({ label: 'Хост' }, '198.51.100.20', { replace: true })
   await panel.type({ label: 'Имя пресета' }, 'LAN')
-  await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
-  await panel.press(panel.find({ role: 'button', text: 'LAN' }))
+  await panel.press(panel.find({ label: 'Сохранить как пресет' }))
+  await panel.press(panel.find({ label: 'Применить пресет LAN' }))
 
   assert.ok(
     panel.summary().some((line) => line.includes('Callout success "Готово"')),
@@ -165,7 +177,7 @@ test('keeps a typed host through a refresh', async () => {
   await panel.type({ label: 'Хост' }, '198.51.100.20', { replace: true })
   assert.equal(panel.valueOf({ label: 'Хост' }), '198.51.100.20')
 
-  await panel.press(panel.find({ role: 'button', text: 'Обновить' }))
+  await panel.press(panel.find({ label: 'Обновить' }))
   assert.equal(panel.valueOf({ label: 'Хост' }), '198.51.100.20', 'the draft survives a reload of the list')
   assert.equal(writes.length, 0, 'a refresh never writes')
 })
@@ -174,11 +186,11 @@ test('blocks an endpoint Orca manages itself', async () => {
   const writes: Write[] = []
   panel = await mountRu(panelModule, { host: hostWith(writes, [dev, win]) })
 
-  await panel.select({ label: 'Окружения' }, 'env-win')
-  assert.ok(panel.summary().some((line) => line.includes('Dev/Win')), panel.summary().join(' | '))
+  await panel.select({ label: 'Окружение' }, 'env-win')
+  assert.equal(panel.valueOf({ label: 'Окружение' }), 'env-win')
 
   const apply = panel.find({ role: 'button', text: 'Применить' })
-  const save = panel.find({ role: 'button', text: 'Сохранить как пресет' })
+  const save = panel.find({ label: 'Сохранить как пресет' })
   assert.equal(apply?.disabled, true, 'Apply is disabled for an SSH tunnel endpoint')
   assert.equal(save?.disabled, true, 'a preset cannot be saved for it')
 })
@@ -189,7 +201,7 @@ test('renames a preset in place', async () => {
   panel = await mountRu(panelModule, { host })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
-  await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
+  await panel.press(panel.find({ label: 'Сохранить как пресет' }))
 
   const edit = panel.find({ label: 'Переименовать пресет LAN' })
   assert.ok(edit, 'the rename control is drawn')
@@ -199,8 +211,8 @@ test('renames a preset in place', async () => {
   await panel.type({ label: 'Новое имя' }, 'Home LAN', { replace: true })
   await panel.press(panel.find({ role: 'button', text: 'Сохранить' }))
 
-  assert.equal(panel.find({ role: 'button', text: 'LAN' }), null, 'the old name is gone')
-  const renamed = panel.find({ role: 'button', text: 'Home LAN' })
+  assert.equal(panel.find({ text: 'LAN' }), null, 'the old name is gone')
+  const renamed = panel.find({ text: 'Home LAN' })
   assert.ok(renamed, 'the preset is drawn under the new name')
   assert.equal(writes.length, 0, 'renaming never touches Orca state')
 
@@ -215,12 +227,12 @@ test('drops a rename without touching the preset', async () => {
   panel = await mountRu(panelModule, { host })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
-  await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
+  await panel.press(panel.find({ label: 'Сохранить как пресет' }))
   await panel.press(panel.find({ label: 'Переименовать пресет LAN' }))
   await panel.type({ label: 'Новое имя' }, 'oops', { replace: true })
   await panel.press(panel.find({ role: 'button', text: 'Отмена' }))
 
-  assert.ok(panel.find({ role: 'button', text: 'LAN' }))
+  assert.ok(panel.find({ text: 'LAN' }))
   const stored = (host.data().storage as Record<string, any>).presets['env-dev']
   assert.equal(stored[0].name, 'LAN')
 })
@@ -231,13 +243,13 @@ test('removes a preset', async () => {
   panel = await mountRu(panelModule, { host })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
-  await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
-  assert.ok(panel.find({ role: 'button', text: 'LAN' }))
+  await panel.press(panel.find({ label: 'Сохранить как пресет' }))
+  assert.ok(panel.find({ text: 'LAN' }))
 
   const remove = panel.find({ label: 'Удалить пресет LAN' })
   assert.ok(remove, 'the remove control is drawn')
   await panel.press(remove)
-  assert.equal(panel.find({ role: 'button', text: 'LAN' }), null)
+  assert.equal(panel.find({ text: 'LAN' }), null)
   assert.equal(writes.length, 0, 'removing a preset never touches Orca state')
   assert.deepEqual((host.data().storage as Record<string, unknown>).presets, { 'env-dev': [] })
 })
@@ -309,10 +321,10 @@ test('applies a scheme change even when host and port stay the same', async () =
   const apply = () => panel?.find({ role: 'button', text: 'Применить' })
   assert.equal(apply()?.disabled, true, 'nothing to apply yet')
 
-  await panel.press(panel.find({ role: 'button', text: 'wss://' }))
+  await panel.select({ label: 'Схема' }, 'wss')
   assert.equal(apply()?.disabled, true, 'the saved scheme is already wss')
 
-  await panel.press(panel.find({ role: 'button', text: 'ws://' }))
+  await panel.select({ label: 'Схема' }, 'ws')
   assert.equal(apply()?.disabled, false, 'a scheme change counts as a change')
 
   await panel.press(apply())
@@ -342,9 +354,8 @@ test('applies a preset with its own scheme instead of the saved one', async () =
   panel = await mountRu(panelModule, { host })
   await panel.type({ label: 'Имя пресета' }, 'x')
 
-  const preset = panel.find({ role: 'button', text: 'ZeroTier' })
-  assert.ok(preset, 'the preset is drawn')
-  await panel.press(preset)
+  assert.ok(panel.find({ text: 'ZeroTier' }), 'the preset is drawn')
+  await panel.press(panel.find({ label: 'Применить пресет ZeroTier' }))
 
   assert.equal(writes.length, 1, 'one write reached the worker')
   assert.equal(writes[0].scheme, 'ws', 'a plaintext overlay address keeps ws://, not the saved wss://')

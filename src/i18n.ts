@@ -1,6 +1,9 @@
 const en = {
-  heading: 'Server endpoints',
   loading: 'Reading saved environments',
+  environment: 'Environment',
+  address: 'Address',
+  saved: 'saved',
+  scheme: 'Scheme',
   refresh: 'Refresh',
   error: 'Error',
   done: 'Done',
@@ -13,13 +16,14 @@ const en = {
   host: 'Host',
   port: 'Port',
   apply: 'Apply',
-  schemeNote:
-    'The scheme belongs to the address, not the environment: wss:// is only right where this port really speaks TLS.',
+  schemeNoteShort:
+    'The scheme is part of the address: wss:// only where this port speaks TLS.',
   testConnection: 'Test connection',
   testingConnection: 'Testing the connection',
   testingDraft: 'Testing the address in the fields',
   testingSaved: 'Testing the saved address',
   presets: 'Presets',
+  applyPreset: 'Apply preset {name}',
   presetsCount: 'Presets ({count})',
   checkPorts: 'Check ports',
   presetsEmpty:
@@ -34,6 +38,7 @@ const en = {
   savePreset: 'Save as preset',
   dependencyFallback: 'tunnel',
   dependencyHint: '{dependency} — Orca rewrites this address itself; change it by re-pairing the server.',
+  howItWorks: 'How it works',
   footer:
     "Writes the scheme, host and port straight into this profile's orca-environments.json, keeping the last 10 backups. Presets live in the plugin storage. Orca picks the change up without a restart; tokens are untouched.",
   probeFailed: 'Port check failed: {reason}',
@@ -82,8 +87,11 @@ const en = {
 type Key = keyof typeof en
 
 const ru: Record<Key, string> = {
-  heading: 'Адреса серверов',
   loading: 'Читаю сохранённые окружения',
+  environment: 'Окружение',
+  address: 'Адрес',
+  saved: 'сохранён',
+  scheme: 'Схема',
   refresh: 'Обновить',
   error: 'Ошибка',
   done: 'Готово',
@@ -96,13 +104,14 @@ const ru: Record<Key, string> = {
   host: 'Хост',
   port: 'Порт',
   apply: 'Применить',
-  schemeNote:
-    'Схема относится к адресу, а не к окружению: wss:// годится только там, где на этом порту действительно TLS.',
+  schemeNoteShort:
+    'Схема — часть адреса: wss:// только там, где на порту TLS.',
   testConnection: 'Проверить подключение',
   testingConnection: 'Проверяю подключение',
   testingDraft: 'Проверяется введённый адрес',
   testingSaved: 'Проверяется сохранённый адрес',
   presets: 'Пресеты',
+  applyPreset: 'Применить пресет {name}',
   presetsCount: 'Пресеты ({count})',
   checkPorts: 'Проверить порты',
   presetsEmpty:
@@ -117,6 +126,7 @@ const ru: Record<Key, string> = {
   savePreset: 'Сохранить как пресет',
   dependencyFallback: 'туннель',
   dependencyHint: '{dependency} — Orca переписывает этот адрес сама, поэтому править его нужно перепариванием сервера.',
+  howItWorks: 'Как это работает',
   footer:
     'Пишет схему, host и port прямо в orca-environments.json этого профиля, оставляя 10 последних бэкапов. Пресеты живут в storage плагина. Orca подхватывает изменение без перезапуска; токены не трогаются.',
   probeFailed: 'Проверка портов не удалась: {reason}',

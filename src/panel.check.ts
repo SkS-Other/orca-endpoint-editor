@@ -40,8 +40,8 @@ export default defineCheck({
     storage: {
       presets: {
         'env-dev': [
-          { id: 'p1', name: 'LAN', host: '192.0.2.10', port: '40455' },
-          { id: 'p2', name: 'VPN', host: '198.51.100.20', port: '40455' }
+          { id: 'p1', name: 'LAN', host: '192.0.2.10', port: '40455', scheme: 'ws' },
+          { id: 'p2', name: 'VPN', host: '198.51.100.20', port: '40455', scheme: 'ws' }
         ]
       }
     }

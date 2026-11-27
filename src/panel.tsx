@@ -1,23 +1,24 @@
 import {
   atom,
   Badge,
+  Box,
   Button,
   Callout,
+  Collapsible,
   EmptyState,
   env,
-  Heading,
   IconButton,
   Input,
   plugin,
+  RadioGroup,
   read,
   Row,
+  Select,
   Separator,
   set,
   Spinner,
   Stack,
   storage,
-  Tab,
-  Tabs,
   Text,
   update,
   type PanelContext
@@ -27,7 +28,7 @@ import type { ConnectionTest, Preset, Scheme, ServerEndpoint } from './protocol'
 
 /** null until the worker answers; [] when it answered with nothing. */
 const rows = atom<ServerEndpoint[] | null>(null)
-/** Which environment's tab is open; survives a panel restart. */
+/** Which environment is selected; survives a panel restart. */
 const selected = atom('selected', '', { persist: 'plugin' })
 /** Presets per environment id, mirrored into the plugin's own storage. */
 const presets = atom<Record<string, Preset[]>>({})
@@ -41,8 +42,6 @@ const presetName = atom('')
 const renaming = atom<{ id: string; name: string } | null>(null)
 const error = atom<string | null>(null)
 const note = atom<string | null>(null)
-/** Set when the worker had to switch Orca to a local workspace to reach the helper shell. */
-const switched = atom<string | null>(null)
 const busy = atom<string | null>(null)
 const probing = atom(false)
 /** The environment whose connection is being tested right now. */
@@ -62,7 +61,7 @@ function keyOf(host: string, port: string): string {
 }
 
 /** The tab label; a duplicate name would otherwise draw the same tab twice. */
-function tabLabel(item: ServerEndpoint, all: ServerEndpoint[]): string {
+export function tabLabel(item: ServerEndpoint, all: ServerEndpoint[]): string {
   const sameName = all.filter((other) => other.name === item.name)
   if (sameName.length < 2) return item.name
   const address = `${item.host}:${item.port}`
@@ -268,7 +267,6 @@ async function refresh(): Promise<void> {
   try {
     const answer = await plugin.request('endpoints.list')
     set(rows, answer.endpoints)
-    set(switched, answer.warning ?? null)
     prunePresets(answer.endpoints.map((row) => row.environmentId))
     const current = read(selected)
     if (!answer.endpoints.some((row) => row.environmentId === current)) {
@@ -390,7 +388,6 @@ export default function Panel() {
   const rename = read(renaming)
   const failure = read(error)
   const done = read(note)
-  const switchNote = read(switched)
 
   const row = (list ?? []).find((item) => item.environmentId === selectedId) ?? (list ?? [])[0] ?? null
   const envPresets = row
@@ -407,24 +404,32 @@ export default function Panel() {
 
   return (
     <Stack gap="md">
-      <Row justify="between" align="center">
-        <Heading>{t(locale, 'heading')}</Heading>
-        <Row gap="xs" align="center">
-          {isProbing ? <Spinner label={t(locale, 'spinnerPorts')} labelHidden /> : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            icon="refresh"
-            disabled={list === null || isProbing}
-            onPress={() => {
-              set(error, null)
-              set(note, null)
-              void refresh()
-            }}
-          >
-            {t(locale, 'refresh')}
-          </Button>
-        </Row>
+      <Row justify="between" align="end" gap="sm">
+        <Box grow minWidth={0}>
+          <Select
+            label={t(locale, 'environment')}
+            value={row?.environmentId ?? ''}
+            options={(list ?? []).map((item) => ({
+              value: item.environmentId,
+              label: tabLabel(item, list ?? [])
+            }))}
+            disabled={list === null || list.length === 0}
+            onChange={(value) => set(selected, value)}
+          />
+        </Box>
+        <IconButton
+          icon="refresh"
+          label={t(locale, 'refresh')}
+          variant="ghost"
+          size="sm"
+          disabled={list === null || isProbing}
+          onPress={() => {
+            set(error, null)
+            set(note, null)
+            void refresh()
+          }}
+        />
+        {isProbing ? <Spinner label={t(locale, 'spinnerPorts')} labelHidden /> : null}
       </Row>
 
       {failure ? (
@@ -437,11 +442,6 @@ export default function Panel() {
           {done}
         </Callout>
       ) : null}
-      {switchNote ? (
-        <Text muted size="xs">
-          {switchNote}
-        </Text>
-      ) : null}
 
       {list === null ? <Spinner label={t(locale, 'loading')} /> : null}
       {list !== null && list.length === 0 && !failure ? (
@@ -452,88 +452,92 @@ export default function Panel() {
         />
       ) : null}
 
-      {list !== null && list.length > 1 ? (
-        <Tabs label={t(locale, 'environments')} value={row?.environmentId ?? ''} onChange={(value) => set(selected, value)}>
-          {list.map((item) => (
-            <Tab value={item.environmentId} label={tabLabel(item, list)} />
-          ))}
-        </Tabs>
-      ) : null}
-
       {row ? (
-        <Stack gap="sm">
-          <Row gap="xs" align="center">
-            {reachBadge(draft.host, draft.port, isProbing)}
-            {dirty ? <Badge tone="warning">{t(locale, 'edited')}</Badge> : null}
-            {blocked ? <Badge tone="neutral">{t(locale, 'managed')}</Badge> : null}
-            {pending === row.environmentId ? <Spinner label={t(locale, 'applying')} labelHidden /> : null}
-          </Row>
-
-          <Row gap="sm" align="end" wrap>
-            <Input
-              label={t(locale, 'host')}
-              value={draft.host}
-              disabled={blocked}
-              onChange={(value) => setDraft(row, { host: value })}
-            />
-            <Input
-              label={t(locale, 'port')}
-              value={draft.port}
-              maxLength={5}
-              disabled={blocked}
-              onChange={(value) => setDraft(row, { port: value })}
-            />
-            <Row gap="xs" align="center">
-              {(['ws', 'wss'] as const).map((option) => (
-                <Button
-                  key={option}
-                  size="sm"
-                  variant={draft.scheme === option ? 'solid' : 'outline'}
-                  disabled={blocked}
-                  onPress={() => setDraft(row, { scheme: option })}
-                >
-                  {`${option}://`}
-                </Button>
-              ))}
+        <>
+          <Stack gap="sm">
+            <Row gap="xs" align="center" wrap>
+              <Text weight="semibold">{t(locale, 'address')}</Text>
+              {reachBadge(draft.host, draft.port, isProbing)}
+              {dirty ? <Badge tone="warning">{t(locale, 'edited')}</Badge> : null}
+              {blocked ? <Badge tone="neutral">{t(locale, 'managed')}</Badge> : null}
             </Row>
-            <Button
-              size="sm"
-              disabled={pending !== null || blocked || !dirty}
-              onPress={() => void write(row, draft.host, draft.port, draft.scheme)}
-            >
-              {t(locale, 'apply')}
-            </Button>
-          </Row>
-          <Text muted size="xs">
-            {t(locale, 'schemeNote')}
-          </Text>
+            {dirty ? (
+              <Text muted size="xs" truncate>
+                {`${t(locale, 'saved')} ${row.endpoint}`}
+              </Text>
+            ) : null}
 
-          <Row gap="xs" align="center">
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="link"
-              disabled={isTesting || !draft.host.trim() || !draft.port.trim()}
-              onPress={() => void testConnection(row)}
-            >
-              {t(locale, 'testConnection')}
-            </Button>
-            {isTesting ? <Spinner label={t(locale, 'testingConnection')} labelHidden /> : null}
-          </Row>
-          <Text muted size="xs">
-            {t(locale, dirty ? 'testingDraft' : 'testingSaved')}
-          </Text>
+            <Row gap="sm" align="end" wrap>
+              <Box grow minWidth={0}>
+                <Input
+                  label={t(locale, 'host')}
+                  value={draft.host}
+                  disabled={blocked}
+                  onChange={(value) => setDraft(row, { host: value })}
+                />
+              </Box>
+              <Box width={120}>
+                <Input
+                  label={t(locale, 'port')}
+                  value={draft.port}
+                  maxLength={5}
+                  disabled={blocked}
+                  onChange={(value) => setDraft(row, { port: value })}
+                />
+              </Box>
+            </Row>
 
-          {testInfo ? (
-            <Callout tone={testInfo.tone} title={testInfo.title}>
-              {testInfo.body}
-            </Callout>
-          ) : null}
+            <RadioGroup
+              label={t(locale, 'scheme')}
+              orientation="horizontal"
+              value={draft.scheme}
+              options={[
+                { value: 'ws', label: 'ws://' },
+                { value: 'wss', label: 'wss://' }
+              ]}
+              disabled={blocked}
+              onChange={(value) => setDraft(row, { scheme: value === 'wss' ? 'wss' : 'ws' })}
+            />
+            <Text muted size="xs">
+              {t(locale, 'schemeNoteShort')}
+            </Text>
+
+            <Row justify="between" align="center" gap="sm" wrap>
+              <Row gap="xs" align="center">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  icon="link"
+                  disabled={isTesting || !draft.host.trim() || !draft.port.trim()}
+                  onPress={() => void testConnection(row)}
+                >
+                  {t(locale, 'testConnection')}
+                </Button>
+                {isTesting ? <Spinner label={t(locale, 'testingConnection')} labelHidden /> : null}
+              </Row>
+              <Row gap="xs" align="center">
+                {pending === row.environmentId ? <Spinner label={t(locale, 'applying')} labelHidden /> : null}
+                <Button
+                  size="sm"
+                  disabled={pending !== null || blocked || !dirty}
+                  onPress={() => void write(row, draft.host, draft.port, draft.scheme)}
+                >
+                  {t(locale, 'apply')}
+                </Button>
+              </Row>
+            </Row>
+
+            {testInfo ? (
+              <Callout tone={testInfo.tone} title={testInfo.title}>
+                {testInfo.body}
+              </Callout>
+            ) : null}
+          </Stack>
 
           <Separator />
 
-          <Row justify="between" align="center">
-            <Text muted size="xs">
+          <Row justify="between" align="center" gap="sm">
+            <Text weight="semibold">
               {envPresets.length > 0
                 ? t(locale, 'presetsCount', { count: envPresets.length })
                 : t(locale, 'presets')}
@@ -553,81 +557,104 @@ export default function Panel() {
             <Text muted size="xs">
               {t(locale, 'presetsEmpty')}
             </Text>
-          ) : null}
+          ) : (
+            <Stack gap="sm">
+              {envPresets.map((preset) => {
+                const presetScheme = preset.scheme ?? defaultScheme(preset.host, preset.port)
+                const active = savedAs(row.endpoint, preset.host, preset.port, presetScheme)
+                const value = read(reach)[keyOf(preset.host, preset.port)]
+                const editingName = rename && rename.id === preset.id ? rename.name : null
+                if (editingName !== null) {
+                  return (
+                    <Row key={preset.id} gap="sm" align="end" wrap>
+                      <Input
+                        label={t(locale, 'newName')}
+                        value={editingName}
+                        onChange={(next) => set(renaming, { id: preset.id, name: next })}
+                        onSubmit={() => renamePreset(row.environmentId, preset.id, editingName)}
+                      />
+                      <Button
+                        size="sm"
+                        onPress={() => renamePreset(row.environmentId, preset.id, editingName)}
+                      >
+                        {t(locale, 'save')}
+                      </Button>
+                      <Button size="sm" variant="ghost" onPress={() => set(renaming, null)}>
+                        {t(locale, 'cancel')}
+                      </Button>
+                    </Row>
+                  )
+                }
+                return (
+                  <Row key={preset.id} justify="between" align="center" gap="sm">
+                    <Box grow minWidth={0}>
+                      <Stack gap="none" align="start">
+                        <Row gap="xs" align="center" wrap>
+                          <Text weight="semibold" truncate>
+                            {preset.name}
+                          </Text>
+                          {active ? (
+                            <Text tone="success" size="xs" weight="semibold">
+                              ●
+                            </Text>
+                          ) : null}
+                          {value === false ? <Badge tone="danger">{t(locale, 'reachNo')}</Badge> : null}
+                        </Row>
+                        <Text muted size="xs" truncate>
+                          {`${presetScheme}://${preset.host}:${preset.port}`}
+                        </Text>
+                      </Stack>
+                    </Box>
+                    <Row gap="xs" align="center">
+                      {active ? null : (
+                        <IconButton
+                          icon="check"
+                          label={t(locale, 'applyPreset', { name: preset.name })}
+                          size="sm"
+                          variant="ghost"
+                          disabled={pending !== null || blocked}
+                          onPress={() => void write(row, preset.host, preset.port, presetScheme)}
+                        />
+                      )}
+                      <IconButton
+                        icon="edit"
+                        label={t(locale, 'renamePreset', { name: preset.name })}
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => set(renaming, { id: preset.id, name: preset.name })}
+                      />
+                      <IconButton
+                        icon="delete"
+                        label={t(locale, 'deletePreset', { name: preset.name })}
+                        size="sm"
+                        variant="ghost"
+                        onPress={() => removePreset(row.environmentId, preset.id)}
+                      />
+                    </Row>
+                  </Row>
+                )
+              })}
+            </Stack>
+          )}
 
-          {envPresets.map((preset) => {
-            const presetScheme = preset.scheme ?? defaultScheme(preset.host, preset.port)
-            const active = savedAs(row.endpoint, preset.host, preset.port, presetScheme)
-            const value = read(reach)[keyOf(preset.host, preset.port)]
-            const editingName = rename && rename.id === preset.id ? rename.name : null
-            if (editingName !== null) {
-              return (
-                <Row gap="sm" align="end" wrap>
-                  <Input
-                    label={t(locale, 'newName')}
-                    value={editingName}
-                    onChange={(next) => set(renaming, { id: preset.id, name: next })}
-                    onSubmit={() => renamePreset(row.environmentId, preset.id, editingName)}
-                  />
-                  <Button
-                    size="sm"
-                    onPress={() => renamePreset(row.environmentId, preset.id, editingName)}
-                  >
-                    {t(locale, 'save')}
-                  </Button>
-                  <Button size="sm" variant="ghost" onPress={() => set(renaming, null)}>
-                    {t(locale, 'cancel')}
-                  </Button>
-                </Row>
-              )
-            }
-            return (
-              <Row gap="xs" align="center" justify="between" wrap>
-                <Button
-                  size="sm"
-                  variant={active ? 'solid' : 'outline'}
-                  tone={value === false ? 'danger' : 'neutral'}
-                  icon={value === false ? 'warning' : 'check'}
-                  disabled={pending !== null || blocked}
-                  onPress={() => void write(row, preset.host, preset.port, presetScheme)}
-                >
-                  {preset.name}
-                </Button>
-                <Row gap="xs" align="center">
-                  <Text muted size="xs">
-                    {`${presetScheme}://${preset.host}:${preset.port}`}
-                  </Text>
-                  <IconButton
-                    icon="edit"
-                    label={t(locale, 'renamePreset', { name: preset.name })}
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => set(renaming, { id: preset.id, name: preset.name })}
-                  />
-                  <IconButton
-                    icon="delete"
-                    label={t(locale, 'deletePreset', { name: preset.name })}
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => removePreset(row.environmentId, preset.id)}
-                  />
-                </Row>
-              </Row>
-            )
-          })}
-
-          <Row gap="sm" align="end" wrap>
-            <Input
-              label={t(locale, 'presetName')}
-              placeholder={draft.host ? `${draft.host}:${draft.port}` : t(locale, 'presetPlaceholder')}
-              value={nameDraft}
+          <Row gap="xs" align="end">
+            <Box grow minWidth={0}>
+              <Input
+                label={t(locale, 'presetName')}
+                placeholder={t(locale, 'presetPlaceholder')}
+                value={nameDraft}
+                disabled={blocked}
+                onChange={(value) => set(presetName, value)}
+                onSubmit={() => savePreset(row)}
+              />
+            </Box>
+            <IconButton
+              icon="add"
+              label={t(locale, 'savePreset')}
+              variant="outline"
               disabled={blocked}
-              onChange={(value) => set(presetName, value)}
-              onSubmit={() => savePreset(row)}
+              onPress={() => savePreset(row)}
             />
-            <Button size="sm" variant="ghost" icon="add" disabled={blocked} onPress={() => savePreset(row)}>
-              {t(locale, 'savePreset')}
-            </Button>
           </Row>
 
           {blocked ? (
@@ -637,12 +664,14 @@ export default function Panel() {
               })}
             </Text>
           ) : null}
-        </Stack>
+        </>
       ) : null}
 
-      <Text muted size="xs">
-        {t(locale, 'footer')}
-      </Text>
+      <Collapsible title={t(locale, 'howItWorks')}>
+        <Text muted size="xs">
+          {t(locale, 'footer')}
+        </Text>
+      </Collapsible>
     </Stack>
   )
 }
