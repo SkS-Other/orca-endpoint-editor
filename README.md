@@ -22,9 +22,9 @@ Editing the address and port of saved Orca remote environments from a panel in t
   private and overlay addresses → `ws`, everything else → `wss`.
 - **Presets** — named host/port pairs (with the scheme) per environment. «Сохранить как пресет»
   remembers the current draft, clicking a preset switches the environment right away. The pencil
-  icon renames a preset in place, the trash icon deletes it. Presets live in the plugin storage
-  (`storage:own`), not in the Orca config; presets of environments that no longer exist are cleaned
-  out when the list is refreshed.
+  icon renames a preset in place, the trash icon deletes it. Presets are sorted by name and live in
+  the plugin storage (`storage:own`), not in the Orca config; presets of environments that no longer
+  exist are cleaned out when the list is refreshed.
 - **Проверить порты** — TCP check of all addresses (current and preset ones) in parallel:
   green `отвечает`, red `не отвечает`.
 - **Проверить подключение** — a two-stage check of the address from the fields (a draft can be
@@ -98,7 +98,7 @@ are no dependencies and no `package.json`.
 ```sh
 orca plugin validate .        # манифест и типы запросов
 orca plugin dev load .        # approval: storage:own
-orca plugin test .            # 27 тестов: панель (15) + worker (12)
+orca plugin test .            # 28 тестов: панель (16) + worker (12)
 orca plugin check .           # 4 сценария: empty, unreachable, presets, managed (src/panel.check.ts)
 npx tsc -p .                  # типы панели; worker — .mjs, его проверяют тесты
 orca plugin dev request . endpoints.list --data '{}' --json

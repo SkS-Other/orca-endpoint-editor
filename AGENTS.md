@@ -79,7 +79,7 @@ host/port, панель передаёт её в `endpoints.set`, worker пиш�
 
 ```sh
 orca plugin validate .    # манифест и типы запросов
-orca plugin test .        # 27 тестов: панель + worker
+orca plugin test .        # 28 тестов: панель + worker
 orca plugin check .       # 4 сценария панели: empty, unreachable, presets, managed
 npx tsc -p .              # типы панели (нужны .orca/types, их создаёт dev load)
 ```

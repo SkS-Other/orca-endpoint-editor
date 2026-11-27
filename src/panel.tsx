@@ -394,7 +394,9 @@ export default function Panel() {
   const switchNote = read(switched)
 
   const row = (list ?? []).find((item) => item.environmentId === selectedId) ?? (list ?? [])[0] ?? null
-  const envPresets = row ? allPresets[row.environmentId] ?? [] : []
+  const envPresets = row
+    ? [...(allPresets[row.environmentId] ?? [])].sort((a, b) => a.name.localeCompare(b.name))
+    : []
   const blocked = row ? managed(row) : true
   const draft = row ? draftOf(row) : { host: '', port: '', scheme: 'wss' as Scheme }
   const dirty = row ? dirtyOf(row) : false

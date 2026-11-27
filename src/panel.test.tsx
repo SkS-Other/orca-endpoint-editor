@@ -94,6 +94,33 @@ test('tells apart environments with the same name', async () => {
   assert.ok(panel.find({ label: 'MacBook · 198.51.100.20:40455' }), panel.summary().join(' | '))
 })
 
+test('sorts presets by name', async () => {
+  const host = mockHost({
+    capabilities: ['storage:own'],
+    storage: {
+      presets: {
+        'env-dev': [
+          { id: 'p1', name: 'Zulu', host: '192.0.2.10', port: '40455', scheme: 'ws' },
+          { id: 'p2', name: 'Alpha', host: '198.51.100.20', port: '40455', scheme: 'ws' },
+          { id: 'p3', name: 'Mike', host: '203.0.113.5', port: '40455', scheme: 'ws' }
+        ]
+      }
+    },
+    requests: {
+      'endpoints.list': { endpoints: [dev], warning: null },
+      'endpoints.probe': { reachable: [true] }
+    }
+  })
+  panel = await mountRu(panelModule, { host })
+  await panel.type({ label: 'Имя пресета' }, 'x')
+
+  const names = panel
+    .findAll({ role: 'button' })
+    .map((element) => element.text.trim())
+    .filter((text) => ['Alpha', 'Mike', 'Zulu'].includes(text))
+  assert.deepEqual(names, ['Alpha', 'Mike', 'Zulu'])
+})
+
 test('saves the draft as a preset and switches with one press', async () => {  const writes: Write[] = []
   const host = hostWith(writes)
   panel = await mountRu(panelModule, { host })
