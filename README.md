@@ -29,6 +29,8 @@ Editing the address and port of saved Orca remote environments from a panel in t
   Orca connection.
 - Endpoints managed by Orca (SSH tunnel, `127.0.0.1`) are marked `managed by Orca` and locked for
   editing.
+- The interface follows Orca's UI language: English by default, Russian when the app runs in
+  Russian. Static manifest labels (plugin name, description, panel title) are English.
 
 ## How it works
 
@@ -93,7 +95,7 @@ are no dependencies and no `package.json`.
 ```sh
 orca plugin validate .        # манифест и типы запросов
 orca plugin dev load .        # approval: storage:own
-orca plugin test .            # 23 теста: панель (13) + worker (10)
+orca plugin test .            # 25 тестов: панель (14) + worker (11)
 orca plugin check .           # 4 сценария: empty, unreachable, presets, managed (src/panel.check.ts)
 npx tsc -p .                  # типы панели; worker — .mjs, его проверяют тесты
 orca plugin dev request . endpoints.list --data '{}' --json

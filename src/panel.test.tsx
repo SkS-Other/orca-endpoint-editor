@@ -4,6 +4,10 @@ import * as panelModule from './panel'
 let panel: TestPanel | undefined
 afterEach(() => panel?.unmount())
 
+function mountRu(target: any, options: any = {}) {
+  return mount(target, { ...options, locale: 'ru' })
+}
+
 const dev = {
   environmentId: 'env-dev',
   name: 'Dev/Linux',
@@ -61,10 +65,20 @@ function hostWith(writes: Write[], endpoints: unknown[] = [dev]) {
   })
 }
 
-test('saves the draft as a preset and switches with one press', async () => {
-  const writes: Write[] = []
+test('draws English when Orca runs in English', async () => {
+  const host = hostWith([])
+  panel = await mount(panelModule, { host, locale: 'en' })
+  await panel.type({ label: 'Preset name' }, 'x')
+
+  assert.ok(panel.find({ text: 'Server endpoints' }), 'the heading follows the locale')
+  assert.ok(panel.find({ label: 'Host' }))
+  assert.ok(panel.find({ role: 'button', text: 'Refresh' }))
+  assert.ok(panel.find({ role: 'button', text: 'Save as preset' }))
+})
+
+test('saves the draft as a preset and switches with one press', async () => {  const writes: Write[] = []
   const host = hostWith(writes)
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
   await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
@@ -87,7 +101,7 @@ test('saves the draft as a preset and switches with one press', async () => {
 
 test('keeps the success message after the refresh it triggers', async () => {
   const writes: Write[] = []
-  panel = await mount(panelModule, { host: hostWith(writes) })
+  panel = await mountRu(panelModule, { host: hostWith(writes) })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
   await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
@@ -101,7 +115,7 @@ test('keeps the success message after the refresh it triggers', async () => {
 
 test('keeps a typed host through a refresh', async () => {
   const writes: Write[] = []
-  panel = await mount(panelModule, { host: hostWith(writes) })
+  panel = await mountRu(panelModule, { host: hostWith(writes) })
 
   await panel.type({ label: 'Хост' }, '198.51.100.20', { replace: true })
   assert.equal(panel.valueOf({ label: 'Хост' }), '198.51.100.20')
@@ -113,7 +127,7 @@ test('keeps a typed host through a refresh', async () => {
 
 test('blocks an endpoint Orca manages itself', async () => {
   const writes: Write[] = []
-  panel = await mount(panelModule, { host: hostWith(writes, [dev, win]) })
+  panel = await mountRu(panelModule, { host: hostWith(writes, [dev, win]) })
 
   await panel.select({ label: 'Окружения' }, 'env-win')
   assert.ok(panel.summary().some((line) => line.includes('Dev/Win')), panel.summary().join(' | '))
@@ -127,7 +141,7 @@ test('blocks an endpoint Orca manages itself', async () => {
 test('renames a preset in place', async () => {
   const writes: Write[] = []
   const host = hostWith(writes)
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
   await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
@@ -153,7 +167,7 @@ test('renames a preset in place', async () => {
 test('drops a rename without touching the preset', async () => {
   const writes: Write[] = []
   const host = hostWith(writes)
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
   await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
@@ -169,7 +183,7 @@ test('drops a rename without touching the preset', async () => {
 test('removes a preset', async () => {
   const writes: Write[] = []
   const host = hostWith(writes)
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
 
   await panel.type({ label: 'Имя пресета' }, 'LAN')
   await panel.press(panel.find({ role: 'button', text: 'Сохранить как пресет' }))
@@ -193,7 +207,7 @@ test('shows why the list failed', async () => {
       'endpoints.probe': { reachable: [] }
     }
   })
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
   assert.ok(
     panel.summary().some((line) => line.includes('Callout danger "Ошибка"')),
     panel.summary().join(' | ')
@@ -202,7 +216,7 @@ test('shows why the list failed', async () => {
 
 test('tests the connection and says it works', async () => {
   const writes: Write[] = []
-  panel = await mount(panelModule, { host: hostWith(writes) })
+  panel = await mountRu(panelModule, { host: hostWith(writes) })
   // The first act waits for the list request that setup fired; mount alone does not.
   await panel.type({ label: 'Имя пресета' }, 'x')
 
@@ -229,7 +243,7 @@ test('says what failed when the address does not answer', async () => {
       }
     }
   })
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
   await panel.type({ label: 'Имя пресета' }, 'x')
   await panel.press(panel.find({ role: 'button', text: 'Проверить подключение' }))
   assert.ok(
@@ -244,7 +258,7 @@ test('says what failed when the address does not answer', async () => {
 
 test('applies a scheme change even when host and port stay the same', async () => {
   const writes: Write[] = []
-  panel = await mount(panelModule, { host: hostWith(writes, [mac]) })
+  panel = await mountRu(panelModule, { host: hostWith(writes, [mac]) })
   await panel.type({ label: 'Имя пресета' }, 'x')
 
   const apply = () => panel?.find({ role: 'button', text: 'Применить' })
@@ -280,7 +294,7 @@ test('applies a preset with its own scheme instead of the saved one', async () =
       }
     }
   })
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
   await panel.type({ label: 'Имя пресета' }, 'x')
 
   const preset = panel.find({ role: 'button', text: 'ZeroTier' })
@@ -304,7 +318,7 @@ test('drops presets of environments Orca no longer has', async () => {
       'endpoints.probe': { reachable: [true] }
     }
   })
-  panel = await mount(panelModule, { host })
+  panel = await mountRu(panelModule, { host })
   await panel.type({ label: 'Имя пресета' }, 'x')
 
   const stored = (host.data().storage as Record<string, unknown>).presets as Record<string, unknown>

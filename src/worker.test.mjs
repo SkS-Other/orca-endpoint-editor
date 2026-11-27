@@ -48,8 +48,10 @@ afterEach(async () => {
   await fs.rm(dir, { recursive: true, force: true })
 })
 
-async function worker() {
-  return mountWorker(workerModule, { host: mockHost({ capabilities: ['storage:own'] }) })
+async function worker(storage) {
+  return mountWorker(workerModule, {
+    host: mockHost({ capabilities: ['storage:own'], ...(storage ? { storage } : {}) })
+  })
 }
 
 async function stored() {
@@ -83,8 +85,17 @@ test('says which file is missing', async () => {
     () => null,
     (thrown) => thrown.message
   )
-  assert.match(String(failure), /Файл окружений Orca не найден/)
+  assert.match(String(failure), /environments file was not found/)
   assert.match(String(failure), /orca-environments\.json/)
+})
+
+test('speaks Russian when the panel stored a Russian locale', async () => {
+  await fs.rm(file)
+  const failure = await (await worker({ locale: 'ru-RU' })).request('endpoints.list').then(
+    () => null,
+    (thrown) => thrown.message
+  )
+  assert.match(String(failure), /Файл окружений Orca не найден/)
 })
 
 test('writes the requested scheme and keeps the secrets', async () => {
@@ -149,7 +160,7 @@ test('refuses an endpoint that is no longer saved', async () => {
       () => null,
       (thrown) => thrown.message
     )
-  assert.match(String(failure), /больше не сохранён/)
+  assert.match(String(failure), /no longer saved/)
 })
 
 test('keeps only the ten newest backups', async () => {
@@ -205,7 +216,7 @@ test('accepts a WebSocket handshake', async () => {
     assert.equal(result.handshake, 'ok')
     assert.match(result.detail, /101/)
     assert.equal(result.orca, null)
-    assert.equal(result.skipped, 'сначала примени адрес')
+    assert.equal(result.skipped, 'apply the address first')
   } finally {
     await close(server)
   }

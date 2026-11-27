@@ -28,6 +28,8 @@
   Orca.
 - Адреса, которыми управляет Orca (SSH-туннель, `127.0.0.1`), помечены `managed by Orca` и
   заблокированы для правки.
+- Интерфейс следует языку Orca: английский по умолчанию, русский — если приложение работает
+  по-русски. Статические подписи манифеста (имя, описание, заголовок панели) — английские.
 
 ## Как это работает
 
@@ -93,7 +95,7 @@
 ```sh
 orca plugin validate .        # манифест и типы запросов
 orca plugin dev load .        # подтверждение: storage:own
-orca plugin test .            # 23 теста: панель (13) + worker (10)
+orca plugin test .            # 25 тестов: панель (14) + worker (11)
 orca plugin check .           # 4 сценария: empty, unreachable, presets, managed (src/panel.check.ts)
 npx tsc -p .                  # типы панели; worker — .mjs, его проверяют тесты
 orca plugin dev request . endpoints.list --data '{}' --json

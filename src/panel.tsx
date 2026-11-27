@@ -5,6 +5,7 @@ import {
   Callout,
   Card,
   EmptyState,
+  env,
   Heading,
   IconButton,
   Input,
@@ -22,6 +23,7 @@ import {
   update,
   type PanelContext
 } from 'orca'
+import { localeOf, t } from './i18n'
 import type { ConnectionTest, Preset, Scheme, ServerEndpoint } from './protocol'
 
 /** null until the worker answers; [] when it answered with nothing. */
@@ -125,34 +127,48 @@ function clearDraft(endpointId: string): void {
 }
 
 /** What the two-step test proved, in words. */
-function describeTest(result: ConnectionTest): { tone: 'success' | 'warning' | 'danger'; title: string; body: string } {
+function describeTest(
+  result: ConnectionTest,
+  locale: ReturnType<typeof localeOf>
+): { tone: 'success' | 'warning' | 'danger'; title: string; body: string } {
   const handshake: Record<string, string> = {
-    ok: 'WebSocket-рукопожатие принято (101)',
-    refused: 'на этом адресе никто не отвечает',
-    'not-websocket': 'что-то отвечает, но это не WebSocket',
-    'tls-error': 'TLS не прошёл',
-    timeout: 'нет ответа за 3 секунды',
-    unknown: 'проверка не дала ответа'
+    ok: t(locale, 'handshakeOk'),
+    refused: t(locale, 'handshakeRefused'),
+    'not-websocket': t(locale, 'handshakeNotWs'),
+    'tls-error': t(locale, 'handshakeTls'),
+    timeout: t(locale, 'handshakeTimeout'),
+    unknown: t(locale, 'handshakeUnknown')
   }
   const head = handshake[result.handshake] ?? result.handshake
   const detail = result.detail ? ` (${result.detail})` : ''
   if (result.handshake !== 'ok') {
-    return { tone: 'danger', title: 'Подключения нет', body: `${head}${detail}.` }
+    return {
+      tone: 'danger',
+      title: t(locale, 'testNoConnection'),
+      body: t(locale, 'bodyNoConnection', { head, detail })
+    }
   }
   if (result.orca?.ok) {
-    return { tone: 'success', title: 'Подключение работает', body: `${head}; рантайм Orca ответил.` }
+    return {
+      tone: 'success',
+      title: t(locale, 'testWorks'),
+      body: t(locale, 'bodyWorks', { head })
+    }
   }
   if (result.orca) {
     return {
       tone: 'warning',
-      title: 'WebSocket отвечает, Orca — нет',
-      body: `${head}, но Orca этим воспользоваться не смогла: ${result.orca.message}`
+      title: t(locale, 'testWsOrca'),
+      body: t(locale, 'bodyWsOrca', { head, message: result.orca.message })
     }
   }
   return {
     tone: 'warning',
-    title: 'WebSocket отвечает',
-    body: `${head}. ${result.skipped ?? 'Примени адрес, чтобы Orca попробовала соединиться.'}`
+    title: t(locale, 'testWs'),
+    body: t(locale, 'bodyWs', {
+      head,
+      skipped: result.skipped ?? t(locale, 'defaultSkipped')
+    })
   }
 }
 
@@ -184,15 +200,17 @@ async function testConnection(row: ServerEndpoint): Promise<void> {
 }
 
 function reachBadge(host: string, port: string, isProbing: boolean) {
+  const locale = localeOf(env.locale)
   const value = read(reach)[keyOf(host, port)]
-  if (value === true) return <Badge tone="success">отвечает</Badge>
-  if (value === false) return <Badge tone="danger">не отвечает</Badge>
-  if (isProbing) return <Badge tone="neutral">проверяю…</Badge>
-  return <Badge tone="neutral">не проверено</Badge>
+  if (value === true) return <Badge tone="success">{t(locale, 'reachYes')}</Badge>
+  if (value === false) return <Badge tone="danger">{t(locale, 'reachNo')}</Badge>
+  if (isProbing) return <Badge tone="neutral">{t(locale, 'reachChecking')}</Badge>
+  return <Badge tone="neutral">{t(locale, 'reachUnknown')}</Badge>
 }
 
 async function probeAll(): Promise<void> {
   if (read(probing)) return
+  const locale = localeOf(env.locale)
   const list = read(rows) ?? []
   const all = read(presets)
   const targets: { host: string; port: string }[] = []
@@ -219,7 +237,7 @@ async function probeAll(): Promise<void> {
     })
     set(reach, map)
   } catch (thrown) {
-    set(error, `Probe failed: ${reason(thrown)}`)
+    set(error, t(locale, 'probeFailed', { reason: reason(thrown) }))
   } finally {
     set(probing, false)
   }
@@ -282,7 +300,7 @@ async function write(row: ServerEndpoint, host: string, port: string, scheme: Sc
 function persistPresets(next: Record<string, Preset[]>): void {
   set(presets, next)
   void storage.set(PRESETS_KEY, next).catch((thrown) => {
-    set(error, `Presets were not saved: ${reason(thrown)}`)
+    set(error, t(localeOf(env.locale), 'presetsSaveFailed', { reason: reason(thrown) }))
   })
 }
 
@@ -301,7 +319,7 @@ async function loadPresets(): Promise<void> {
       set(presets, filled)
     }
   } catch (thrown) {
-    set(error, `Presets were not loaded: ${reason(thrown)}`)
+    set(error, t(localeOf(env.locale), 'presetsLoadFailed', { reason: reason(thrown) }))
   }
 }
 
@@ -344,12 +362,14 @@ function renamePreset(environmentId: string, id: string, name: string): void {
   set(renaming, null)
 }
 
-export function setup(_ctx: PanelContext): void {
-  // Load first: the first refresh prunes presets of environments Orca no longer has.
-  void loadPresets().then(() => refresh())
+export async function setup(_ctx: PanelContext): Promise<void> {
+  await storage.set('locale', env.locale).catch(() => undefined)
+  await loadPresets()
+  await refresh()
 }
 
 export default function Panel() {
+  const locale = localeOf(env.locale)
   const list = read(rows)
   const selectedId = read(selected)
   const allPresets = read(presets)
@@ -369,15 +389,17 @@ export default function Panel() {
   const draft = row ? draftOf(row) : { host: '', port: '', scheme: 'wss' as Scheme }
   const dirty = row ? dirtyOf(row) : false
   const testInfo =
-    row && testResult && testResult.environmentId === row.environmentId ? describeTest(testResult.result) : null
+    row && testResult && testResult.environmentId === row.environmentId
+      ? describeTest(testResult.result, locale)
+      : null
   const isTesting = row ? testing === row.environmentId : false
 
   return (
     <Stack gap="md">
       <Row justify="between" align="center">
-        <Heading>Адреса серверов</Heading>
+        <Heading>{t(locale, 'heading')}</Heading>
         <Row gap="xs" align="center">
-          {isProbing ? <Spinner label="Проверяю порты" labelHidden /> : null}
+          {isProbing ? <Spinner label={t(locale, 'spinnerPorts')} labelHidden /> : null}
           <Button
             size="sm"
             variant="ghost"
@@ -389,18 +411,18 @@ export default function Panel() {
               void refresh()
             }}
           >
-            Обновить
+            {t(locale, 'refresh')}
           </Button>
         </Row>
       </Row>
 
       {failure ? (
-        <Callout tone="danger" title="Ошибка">
+        <Callout tone="danger" title={t(locale, 'error')}>
           {failure}
         </Callout>
       ) : null}
       {done ? (
-        <Callout tone="success" title="Готово">
+        <Callout tone="success" title={t(locale, 'done')}>
           {done}
         </Callout>
       ) : null}
@@ -410,17 +432,17 @@ export default function Panel() {
         </Text>
       ) : null}
 
-      {list === null ? <Spinner label="Читаю сохранённые окружения" /> : null}
+      {list === null ? <Spinner label={t(locale, 'loading')} /> : null}
       {list !== null && list.length === 0 && !failure ? (
         <EmptyState
-          title="Нет сохранённых окружений"
-          description="Сначала спарь удалённый рантайм Orca — его адрес появится здесь."
+          title={t(locale, 'noEnvironments')}
+          description={t(locale, 'noEnvironmentsHint')}
           icon="globe"
         />
       ) : null}
 
       {list !== null && list.length > 1 ? (
-        <Tabs label="Окружения" value={row?.environmentId ?? ''} onChange={(value) => set(selected, value)}>
+        <Tabs label={t(locale, 'environments')} value={row?.environmentId ?? ''} onChange={(value) => set(selected, value)}>
           {list.map((item) => (
             <Tab value={item.environmentId} label={item.name} />
           ))}
@@ -432,20 +454,20 @@ export default function Panel() {
           <Stack gap="sm">
             <Row gap="xs" align="center">
               {reachBadge(draft.host, draft.port, isProbing)}
-              {dirty ? <Badge tone="warning">изменено</Badge> : null}
-              {blocked ? <Badge tone="neutral">управляется Orca</Badge> : null}
-              {pending === row.environmentId ? <Spinner label="Применяю" labelHidden /> : null}
+              {dirty ? <Badge tone="warning">{t(locale, 'edited')}</Badge> : null}
+              {blocked ? <Badge tone="neutral">{t(locale, 'managed')}</Badge> : null}
+              {pending === row.environmentId ? <Spinner label={t(locale, 'applying')} labelHidden /> : null}
             </Row>
 
             <Row gap="sm" align="end" wrap>
               <Input
-                label="Хост"
+                label={t(locale, 'host')}
                 value={draft.host}
                 disabled={blocked}
                 onChange={(value) => setDraft(row, { host: value })}
               />
               <Input
-                label="Порт"
+                label={t(locale, 'port')}
                 value={draft.port}
                 maxLength={5}
                 disabled={blocked}
@@ -469,12 +491,11 @@ export default function Panel() {
                 disabled={pending !== null || blocked || !dirty}
                 onPress={() => void write(row, draft.host, draft.port, draft.scheme)}
               >
-                Применить
+                {t(locale, 'apply')}
               </Button>
             </Row>
             <Text muted size="xs">
-              Схема относится к адресу, а не к окружению: wss:// годится только там, где на этом порту
-              действительно TLS.
+              {t(locale, 'schemeNote')}
             </Text>
 
             <Row gap="xs" align="center">
@@ -485,12 +506,12 @@ export default function Panel() {
                 disabled={isTesting || !draft.host.trim() || !draft.port.trim()}
                 onPress={() => void testConnection(row)}
               >
-                Проверить подключение
+                {t(locale, 'testConnection')}
               </Button>
-              {isTesting ? <Spinner label="Проверяю подключение" labelHidden /> : null}
+              {isTesting ? <Spinner label={t(locale, 'testingConnection')} labelHidden /> : null}
             </Row>
             <Text muted size="xs">
-              {dirty ? 'Проверяется введённый адрес' : 'Проверяется сохранённый адрес'}
+              {t(locale, dirty ? 'testingDraft' : 'testingSaved')}
             </Text>
 
             {testInfo ? (
@@ -503,7 +524,9 @@ export default function Panel() {
 
             <Row justify="between" align="center">
               <Text muted size="xs">
-                {envPresets.length > 0 ? `Пресеты (${envPresets.length})` : 'Пресеты'}
+                {envPresets.length > 0
+                  ? t(locale, 'presetsCount', { count: envPresets.length })
+                  : t(locale, 'presets')}
               </Text>
               <Button
                 size="sm"
@@ -512,13 +535,13 @@ export default function Panel() {
                 disabled={isProbing || list === null}
                 onPress={() => void probeAll()}
               >
-                Проверить порты
+                {t(locale, 'checkPorts')}
               </Button>
             </Row>
 
             {envPresets.length === 0 ? (
               <Text muted size="xs">
-                Пока пусто: введи имя ниже и сохрани текущие хост и порт — дальше переключение одним нажатием.
+                {t(locale, 'presetsEmpty')}
               </Text>
             ) : null}
 
@@ -531,7 +554,7 @@ export default function Panel() {
                 return (
                   <Row gap="sm" align="end" wrap>
                     <Input
-                      label="Новое имя"
+                      label={t(locale, 'newName')}
                       value={editingName}
                       onChange={(next) => set(renaming, { id: preset.id, name: next })}
                       onSubmit={() => renamePreset(row.environmentId, preset.id, editingName)}
@@ -540,10 +563,10 @@ export default function Panel() {
                       size="sm"
                       onPress={() => renamePreset(row.environmentId, preset.id, editingName)}
                     >
-                      Сохранить
+                      {t(locale, 'save')}
                     </Button>
                     <Button size="sm" variant="ghost" onPress={() => set(renaming, null)}>
-                      Отмена
+                      {t(locale, 'cancel')}
                     </Button>
                   </Row>
                 )
@@ -566,14 +589,14 @@ export default function Panel() {
                     </Text>
                     <IconButton
                       icon="edit"
-                      label={`Переименовать пресет ${preset.name}`}
+                      label={t(locale, 'renamePreset', { name: preset.name })}
                       size="sm"
                       variant="ghost"
                       onPress={() => set(renaming, { id: preset.id, name: preset.name })}
                     />
                     <IconButton
                       icon="delete"
-                      label={`Удалить пресет ${preset.name}`}
+                      label={t(locale, 'deletePreset', { name: preset.name })}
                       size="sm"
                       variant="ghost"
                       onPress={() => removePreset(row.environmentId, preset.id)}
@@ -585,22 +608,23 @@ export default function Panel() {
 
             <Row gap="sm" align="end" wrap>
               <Input
-                label="Имя пресета"
-                placeholder={draft.host ? `${draft.host}:${draft.port}` : 'Домашняя сеть'}
+                label={t(locale, 'presetName')}
+                placeholder={draft.host ? `${draft.host}:${draft.port}` : t(locale, 'presetPlaceholder')}
                 value={nameDraft}
                 disabled={blocked}
                 onChange={(value) => set(presetName, value)}
                 onSubmit={() => savePreset(row)}
               />
               <Button size="sm" variant="ghost" icon="add" disabled={blocked} onPress={() => savePreset(row)}>
-                Сохранить как пресет
+                {t(locale, 'savePreset')}
               </Button>
             </Row>
 
             {blocked ? (
               <Text muted size="xs">
-                {row.dependency ?? 'туннель'} — Orca переписывает этот адрес сама, поэтому править его нужно
-                перепариванием сервера.
+                {t(locale, 'dependencyHint', {
+                  dependency: row.dependency ?? t(locale, 'dependencyFallback')
+                })}
               </Text>
             ) : null}
           </Stack>
@@ -608,9 +632,7 @@ export default function Panel() {
       ) : null}
 
       <Text muted size="xs">
-        Пишет схему, host и port прямо в orca-environments.json этого профиля, оставляя 10 последних
-        бэкапов. Пресеты живут в storage плагина. Orca подхватывает изменение без перезапуска; токены
-        не трогаются.
+        {t(locale, 'footer')}
       </Text>
     </Stack>
   )

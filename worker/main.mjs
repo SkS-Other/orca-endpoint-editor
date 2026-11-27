@@ -5,12 +5,25 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import tls from 'node:tls'
+import { localeOf, t } from '../src/i18n.js'
 
 const FILE_NAME = 'orca-environments.json'
 const KEEP_BACKUPS = 10
 const PROBE_TIMEOUT = 2000
 const HANDSHAKE_TIMEOUT = 3000
 const CLI_TIMEOUT = 25000
+
+let locale = 'en'
+
+async function readLocale(orca) {
+  try {
+    const stored = await orca.storage.get('locale')
+    locale = typeof stored === 'string' ? localeOf(stored) : 'en'
+  } catch {
+    locale = 'en'
+  }
+  return locale
+}
 
 class ActionableError extends Error {}
 
@@ -50,9 +63,9 @@ async function readStore() {
     }
   }
   if (last?.code === 'ENOENT') {
-    throw fail(`Файл окружений Orca не найден: ${file}. Откройте Orca с этим профилем и повторите.`)
+    throw fail(t(locale, 'fileMissing', { file }))
   }
-  throw fail(`Не удалось прочитать ${file}: ${last?.message ?? last}`)
+  throw fail(t(locale, 'readFailed', { file, reason: last?.message ?? last }))
 }
 
 async function writeStore(file, data) {
@@ -67,7 +80,7 @@ async function writeStore(file, data) {
       await sleep(60)
     }
   }
-  throw fail(`Не удалось записать ${file}: ${last?.message ?? last}`)
+  throw fail(t(locale, 'writeFailed', { file, reason: last?.message ?? last }))
 }
 
 let backupSeq = 0
@@ -80,7 +93,7 @@ async function backup(file) {
     const mode = (await fs.stat(file)).mode & 0o777
     await fs.chmod(copy, mode).catch(() => undefined)
   } catch (error) {
-    throw fail(`Не удалось сделать бэкап перед записью: ${error?.message ?? error}`)
+    throw fail(t(locale, 'backupFailed', { reason: error?.message ?? error }))
   }
   const dir = path.dirname(file)
   const prefix = `${path.basename(file)}.bak.`
@@ -127,7 +140,7 @@ function rowsOf(data) {
 
 function cleanHost(value) {
   const host = String(value ?? '').trim()
-  if (!/^[A-Za-z0-9._-]+$/.test(host)) throw fail(`"${host}" не похоже на имя хоста или адрес.`)
+  if (!/^[A-Za-z0-9._-]+$/.test(host)) throw fail(t(locale, 'badHost', { host }))
   return host
 }
 
@@ -139,7 +152,7 @@ function cleanPort(value) {
   const port = String(value ?? '').trim()
   const number = Number(port)
   if (!Number.isInteger(number) || number < 1 || number > 65535) {
-    throw fail(`"${port}" не порт в диапазоне 1–65535.`)
+    throw fail(t(locale, 'badPort', { port }))
   }
   return number
 }
@@ -197,7 +210,7 @@ function handshake(host, port, scheme) {
     socket.once('connect', () => {
       if (scheme !== 'wss') send()
     })
-    socket.once('timeout', () => finish('timeout', 'нет ответа за 3 с'))
+    socket.once('timeout', () => finish('timeout', t(locale, 'timeoutShort')))
     socket.on('error', (error) => {
       if (scheme === 'wss' && connected) finish('tls-error', error?.code ?? error?.message ?? 'TLS error')
       else finish('refused', error?.code ?? error?.message ?? 'connection failed')
@@ -207,7 +220,7 @@ function handshake(host, port, scheme) {
       if (!buffer.includes('\r\n')) return
       const line = buffer.split('\r\n')[0].trim()
       if (/\s101\s/.test(line)) finish('ok', line)
-      else finish('not-websocket', line || 'пустой ответ')
+      else finish('not-websocket', line || t(locale, 'emptyAnswer'))
     })
 
     function send() {
@@ -233,12 +246,12 @@ function parseCli(output, stderr) {
   } catch {}
   if (parsed?.ok === false) {
     const error = parsed.error ?? {}
-    const message = `${error.code ?? 'error'}: ${String(error.message ?? error.reason ?? '')}`.slice(0, 180)
+    const message = `${error.code ?? t(locale, 'errorFallback')}: ${String(error.message ?? error.reason ?? '')}`.slice(0, 180)
     return { ok: false, message }
   }
-  if (parsed?.ok === true) return { ok: true, message: 'рантайм ответил' }
+  if (parsed?.ok === true) return { ok: true, message: t(locale, 'runtimeAnswered') }
   const details = text || String(stderr ?? '').trim()
-  return { ok: false, message: `нет ответа: ${details.slice(0, 160)}`.trim() }
+  return { ok: false, message: t(locale, 'noAnswer', { text: details.slice(0, 160) }) }
 }
 
 function runCli(cli, args, timeout) {
@@ -271,7 +284,7 @@ async function orcaCheck(name) {
       return { ok: false, message: String(error?.code ?? error?.message ?? error) }
     }
   }
-  return { ok: false, message: `orca CLI не найден${last ? `: ${last.message}` : ''}`.slice(0, 180) }
+  return { ok: false, message: (last ? t(locale, 'cliMissingReason', { reason: last.message }) : t(locale, 'cliMissing')).slice(0, 180) }
 }
 
 async function setEndpoint(input) {
@@ -281,10 +294,10 @@ async function setEndpoint(input) {
   const { file, data } = await readStore()
   const environments = Array.isArray(data?.environments) ? data.environments : []
   const environment = environments.find((item) => item?.id === input.environmentId)
-  if (!environment) throw fail('Это окружение больше не сохранено в Orca.')
+  if (!environment) throw fail(t(locale, 'envGone'))
   const endpoints = Array.isArray(environment.endpoints) ? environment.endpoints : []
   const endpoint = endpoints.find((item) => item?.id === input.endpointId)
-  if (!endpoint) throw fail('Этот адрес больше не сохранён в Orca.')
+  if (!endpoint) throw fail(t(locale, 'endpointGone'))
 
   const old = String(endpoint.endpoint ?? '')
   const next = `${scheme}://${host}:${port}`
@@ -295,9 +308,7 @@ async function setEndpoint(input) {
   const reachable = await probe(host, port)
   return {
     ok: true,
-    message:
-      `${old} -> ${next}` +
-      (reachable ? ' (port answers)' : ' (nothing answers on that port yet)'),
+    message: `${old} -> ${next}` + t(locale, reachable ? 'portAnswers' : 'portSilent'),
     endpoint: next,
     reachable
   }
@@ -305,13 +316,18 @@ async function setEndpoint(input) {
 
 export default function activate(orca) {
   orca.panels.handle('endpoints.list', async () => {
+    await readLocale(orca)
     const { data } = await readStore()
     return { endpoints: rowsOf(data), warning: null }
   })
 
-  orca.panels.handle('endpoints.set', async (input) => setEndpoint(input))
+  orca.panels.handle('endpoints.set', async (input) => {
+    await readLocale(orca)
+    return setEndpoint(input)
+  })
 
   orca.panels.handle('endpoints.test', async ({ name, host, port, scheme, applied }) => {
+    await readLocale(orca)
     const target = cleanHost(host)
     const portNumber = cleanPort(port)
     const result = await handshake(target, portNumber, cleanScheme(scheme))
@@ -320,7 +336,7 @@ export default function activate(orca) {
       handshake: result.verdict,
       detail: result.detail,
       orca: orcaAnswer,
-      skipped: orcaAnswer ? null : 'сначала примени адрес'
+      skipped: orcaAnswer ? null : t(locale, 'skippedDraft')
     }
   })
 
