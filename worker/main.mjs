@@ -122,18 +122,19 @@ function rowsOf(data) {
   const environments = Array.isArray(data?.environments) ? data.environments : []
   for (const environment of environments) {
     const endpoints = Array.isArray(environment?.endpoints) ? environment.endpoints : []
-    for (const endpoint of endpoints) {
-      const address = splitEndpoint(String(endpoint?.endpoint ?? ''))
-      rows.push({
-        environmentId: String(environment?.id ?? ''),
-        name: String(environment?.name ?? '(unnamed)'),
-        endpointId: String(endpoint?.id ?? ''),
-        endpoint: String(endpoint?.endpoint ?? ''),
-        host: address.host,
-        port: address.port,
-        dependency: environment?.connectionDependency ?? null
-      })
-    }
+    const endpoint =
+      endpoints.find((item) => item?.id === environment?.preferredEndpointId) ?? endpoints[0]
+    if (!endpoint) continue
+    const address = splitEndpoint(String(endpoint?.endpoint ?? ''))
+    rows.push({
+      environmentId: String(environment?.id ?? ''),
+      name: String(environment?.name ?? '(unnamed)'),
+      endpointId: String(endpoint?.id ?? ''),
+      endpoint: String(endpoint?.endpoint ?? ''),
+      host: address.host,
+      port: address.port,
+      dependency: environment?.connectionDependency ?? null
+    })
   }
   return rows.sort((a, b) => a.name.localeCompare(b.name) || a.endpoint.localeCompare(b.endpoint))
 }

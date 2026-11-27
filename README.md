@@ -9,9 +9,12 @@ Editing the address and port of saved Orca remote environments from a panel in t
 
 ## What it does
 
-- A tab per saved environment; inside — the current address, Host/Port fields, a `ws://`/`wss://`
-  toggle and `Применить`. An unsaved draft is marked `изменено` and survives
-  «Обновить»/«Проверить порты»; «Применить» is active only when there is something to apply.
+- A tab per saved environment (when two environments share a name, the tab adds the address); inside —
+  the current address, Host/Port fields, a `ws://`/`wss://` toggle and `Применить`. An unsaved draft
+  is marked `изменено` and survives «Обновить»/«Проверить порты»; «Применить» is active only when
+  there is something to apply.
+- An environment with several endpoints is still one tab: the panel edits its preferred endpoint
+  (`preferredEndpointId`), so duplicate tabs do not appear.
 - **The scheme is part of the address, not of the environment.** `wss://` is only appropriate where
   TLS really runs on that port: a public domain on 443 — yes, a ZeroTier/LAN address on 40455 — no.
   A preset stores the scheme together with host/port, so switching from a domain to the overlay does
@@ -95,7 +98,7 @@ are no dependencies and no `package.json`.
 ```sh
 orca plugin validate .        # манифест и типы запросов
 orca plugin dev load .        # approval: storage:own
-orca plugin test .            # 25 тестов: панель (14) + worker (11)
+orca plugin test .            # 27 тестов: панель (15) + worker (12)
 orca plugin check .           # 4 сценария: empty, unreachable, presets, managed (src/panel.check.ts)
 npx tsc -p .                  # типы панели; worker — .mjs, его проверяют тесты
 orca plugin dev request . endpoints.list --data '{}' --json

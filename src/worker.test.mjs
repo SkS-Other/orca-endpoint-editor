@@ -79,6 +79,36 @@ test('lists saved environments and their endpoints', async () => {
   )
 })
 
+test('draws one row per environment and prefers its preferred endpoint', async () => {
+  await fs.writeFile(
+    file,
+    JSON.stringify({
+      version: 1,
+      environments: [
+        {
+          id: 'env-multi',
+          name: 'Multi',
+          preferredEndpointId: 'ws-b',
+          endpoints: [
+            { id: 'ws-a', endpoint: 'ws://192.0.2.10:1000' },
+            { id: 'ws-b', endpoint: 'ws://192.0.2.11:2000' }
+          ]
+        },
+        { id: 'env-fallback', name: 'Fallback', endpoints: [{ id: 'ws-c', endpoint: 'ws://192.0.2.12:3000' }] },
+        { id: 'env-empty', name: 'Empty', endpoints: [] }
+      ]
+    })
+  )
+  const answer = await (await worker()).request('endpoints.list')
+  assert.deepEqual(
+    answer.endpoints.map((row) => [row.name, row.endpointId, row.host, row.port]),
+    [
+      ['Fallback', 'ws-c', '192.0.2.12', '3000'],
+      ['Multi', 'ws-b', '192.0.2.11', '2000']
+    ]
+  )
+})
+
 test('says which file is missing', async () => {
   await fs.rm(file)
   const failure = await (await worker()).request('endpoints.list').then(

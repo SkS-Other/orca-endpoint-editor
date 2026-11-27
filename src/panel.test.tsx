@@ -76,6 +76,24 @@ test('draws English when Orca runs in English', async () => {
   assert.ok(panel.find({ role: 'button', text: 'Save as preset' }))
 })
 
+test('tells apart environments with the same name', async () => {
+  const same = (id: string, host: string) => ({
+    ...dev,
+    environmentId: id,
+    endpointId: `ws-${id}`,
+    name: 'MacBook',
+    endpoint: `ws://${host}:40455`,
+    host,
+    port: '40455'
+  })
+  const host = hostWith([], [same('env-a', '192.0.2.10'), same('env-b', '198.51.100.20')])
+  panel = await mountRu(panelModule, { host })
+  await panel.type({ label: 'Имя пресета' }, 'x')
+
+  assert.ok(panel.find({ label: 'MacBook · 192.0.2.10:40455' }), panel.summary().join(' | '))
+  assert.ok(panel.find({ label: 'MacBook · 198.51.100.20:40455' }), panel.summary().join(' | '))
+})
+
 test('saves the draft as a preset and switches with one press', async () => {  const writes: Write[] = []
   const host = hostWith(writes)
   panel = await mountRu(panelModule, { host })

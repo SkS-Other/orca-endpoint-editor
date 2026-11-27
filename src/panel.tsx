@@ -62,6 +62,16 @@ function keyOf(host: string, port: string): string {
   return `${host.trim()}:${port.trim()}`
 }
 
+/** The tab label; a duplicate name would otherwise draw the same tab twice. */
+function tabLabel(item: ServerEndpoint, all: ServerEndpoint[]): string {
+  const sameName = all.filter((other) => other.name === item.name)
+  if (sameName.length < 2) return item.name
+  const address = `${item.host}:${item.port}`
+  const sameAddress = sameName.filter((other) => `${other.host}:${other.port}` === address)
+  if (sameAddress.length < 2) return `${item.name} · ${address}`
+  return `${item.name} · ${address} (${sameAddress.indexOf(item) + 1})`
+}
+
 function split(endpoint: string): { host: string; port: string; scheme: Scheme } {
   try {
     const parsed = new URL(endpoint)
@@ -444,7 +454,7 @@ export default function Panel() {
       {list !== null && list.length > 1 ? (
         <Tabs label={t(locale, 'environments')} value={row?.environmentId ?? ''} onChange={(value) => set(selected, value)}>
           {list.map((item) => (
-            <Tab value={item.environmentId} label={item.name} />
+            <Tab value={item.environmentId} label={tabLabel(item, list)} />
           ))}
         </Tabs>
       ) : null}
