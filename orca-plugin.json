@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "endpoint-editor",
   "name": "Server Endpoints",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "description": "Edit the host and port of saved Orca remote environments from a sidebar panel, with presets and reachability checks.",
   "license": "MIT",
   "repository": "https://github.com/SkS-Other/orca-endpoint-editor",
